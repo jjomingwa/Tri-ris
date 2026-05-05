@@ -8,6 +8,164 @@
 
 ## 2026-05-05
 
+### 테트리스풍 간단 배경음 변경
+
+수정 파일:
+
+- `src/config.js`
+- `history.md`
+
+구현 상세:
+
+- 기존 BGM은 단일 저음 톤 `createToneDataUri(196, 1.2, 0.16)` 루프였으므로 음악처럼 들리지 않았다.
+- 외부 오디오 파일을 추가하지 않고 기존 data URI 기반 WAV 생성 방식을 유지했다.
+- 테트리스 배경음으로 알려진 민요풍 진행을 단순한 칩튠 멜로디 루프로 구성했다.
+- `createMelodyDataUri()`를 추가해 짧은 note sequence를 square wave와 낮은 보조 음으로 합성한다.
+- 기존 효과음 생성 로직과 Phaser preload 구조는 유지했다.
+
+검증 기록:
+
+- `Get-ChildItem src -Filter *.js | ForEach-Object { node --check $_.FullName }` 통과.
+- `SOUND_ASSETS.bgm.src`가 `data:audio/wav;base64,` 형식으로 생성되는 것 확인.
+- `git diff --check -- src/config.js` 통과.
+- 로컬 서버 `http://127.0.0.1:5173/` 응답 `200` 확인.
+- headless Chrome에서 Canvas 생성, debug self-test 통과, Start 후 상태 `진행 중` 확인.
+- 콘솔 error 없음 확인.
+
+### 한국어 UI와 도형 생성 큐 수정
+
+수정 파일:
+
+- `index.html`
+- `src/config.js`
+- `src/main.js`
+- `src/pieces.js`
+- `history.md`
+
+구현 상세:
+
+- 화면에 보이는 영어 UI 텍스트를 한국어로 변경했다.
+- 상태 표시를 `ready`, `playing`, `gameover` 대신 `준비`, `진행 중`, `게임 종료`로 표시한다.
+- 도형 표시를 내부 이름 `I3`, `V3`, `K4`, `S4` 대신 `세칸 일자`, `세칸 꺾임`, `네칸 마름`, `네칸 계단`으로 표시한다.
+- 클리어 규칙 표시를 `가로줄 규칙`, `육각 후보`, `세 방향 후보`로 표시한다.
+- 낙하 시간 표시를 `800ms` 대신 `800밀리초` 형식으로 변경했다.
+- 설정, 시작, 재시작, 모바일 조작 버튼, 설정 항목, 게임오버 문구를 한국어로 변경했다.
+- 모바일 조작 버튼의 좌우 padding을 줄여 `반시계` 같은 한국어 라벨이 좁은 폭에서도 넘치지 않게 했다.
+- `spawnPiece()`를 완전 랜덤 선택에서 섞은 도형 큐 방식으로 바꿨다.
+- 한 큐에는 모든 도형이 정확히 한 번씩 들어가므로 같은 도형만 계속 나오는 문제를 줄였다.
+- 큐 경계에서 직전 도형과 다음 큐 첫 도형이 같으면 첫 두 항목을 바꿔 즉시 반복을 피한다.
+- `runTriGridSelfTest()`에 `spawn queue variety` 검사를 추가했다.
+
+검증 기록:
+
+- `Get-ChildItem src -Filter *.js | ForEach-Object { node --check $_.FullName }` 통과.
+- `git diff --check` 통과.
+- Node 분포 검사에서 `createShuffledPieceDefinitions()`가 도형 4종을 모두 포함하는 것 확인.
+- Node spawn 8회 검사에서 한 사이클 단위로 여러 도형이 나오는 것 확인.
+- headless Chrome에서 title, 상태, 도형, 클리어, 낙하 표시가 한국어로 표시되는 것 확인.
+- `document.body.innerText` 기준 보이는 영어 단어 없음 확인.
+- `window.__triRisDebug.runTriGridSelfTest()` 통과.
+- Start 후 상태가 `진행 중`으로 바뀌고 좌우 이동, soft drop, 시계/반시계 회전 입력이 오류 없이 처리되는 것 확인.
+- 데스크톱에서 설정 패널이 보드와 겹치지 않고 텍스트 overflow가 없는 것 확인.
+- 모바일 `390 x 844` viewport에서 설정 패널이 보드와 겹치지 않고 버튼 overflow가 없는 것 확인.
+- 콘솔 error 없음 확인.
+
+### 도형 구성 규칙 구현
+
+수정 파일:
+
+- `PLAN.md`
+- `history.md`
+- `src/pieces.js`
+- `src/main.js`
+
+구현 상세:
+
+- `PIECE_DEFINITIONS`에 `size` 필드를 추가해 조각 크기를 삼각형 3개 또는 4개로 명시했다.
+- `PIECE_SIZE_TYPES`를 추가해 허용 도형 크기를 `3`, `4`로 제한했다.
+- `doPieceTilesShareEdge()`를 추가해 두 삼각형이 실제 삼각 격자에서 한 변을 공유하는지 판정한다.
+- `getSharedEdgeCounts()`와 `everyTileSharesAnEdge()`를 추가해 모든 삼각형이 적어도 한 변을 다른 삼각형과 공유하는지 검사한다.
+- `isRotationConnected()`를 추가해 각 회전 상태가 하나의 연결 컴포넌트인지 검사한다.
+- `validatePieceDefinitions()`를 보강해 도형 크기, 회전별 삼각형 개수, orientation parity, 변 공유, 연결성을 모두 검증한다.
+- 기존 `I3`, `V3`, `S4`의 일부 고립 삼각형 회전 상태를 실제 변 공유가 있는 3개/4개 삼각형 도형으로 재정의했다.
+- spawn 후보가 3개 또는 4개 삼각형 도형만 포함하는지 `runTriGridSelfTest()`에서 검사한다.
+- 완료된 계획을 `PLAN.md`에서 제거하고 현재 미완료 작업을 없음으로 정리했다.
+
+검증 기록:
+
+- 현재 조각 연결성 조사에서 기존 `I3`, `V3`, `S4` 일부 회전 상태에 고립 삼각형이 있음을 확인했다.
+- `validatePieceDefinitions()` 통과.
+- 조각별 회전 상태의 공유 변 개수와 연결성 확인:
+  - `I3`: 모든 회전 `3`개 삼각형, 각 삼각형 공유 변 수 `[1, 2, 1]` 또는 `[2, 1, 1]`, 연결됨.
+  - `V3`: 모든 회전 `3`개 삼각형, 각 삼각형 공유 변 수 `[1, 2, 1]`, 연결됨.
+  - `K4`: 모든 회전 `4`개 삼각형, 모든 삼각형이 하나 이상 공유 변을 가짐, 연결됨.
+  - `S4`: 모든 회전 `4`개 삼각형, 모든 삼각형이 하나 이상 공유 변을 가짐, 연결됨.
+- `Get-ChildItem src -Filter *.js | ForEach-Object { node --check $_.FullName }` 통과.
+- `git diff --check` 통과.
+- 로컬 서버 `http://127.0.0.1:5173/` 응답 `200` 확인.
+- headless Chrome에서 Canvas `392 x 657` 표시 확인.
+- `window.__triRisDebug.runTriGridSelfTest()` 통과.
+- self-test 항목에 `3-or-4 triangle piece sizes`, `every triangle shares an edge`, `piece connectivity`, `spawn candidate size constraints`가 포함되는 것 확인.
+- Start 후 상태가 `playing`으로 바뀌고 좌우 이동, soft drop, 시계 방향 회전, 반시계 방향 회전 입력이 오류 없이 처리되는 것 확인.
+- 콘솔 error 없음 확인.
+
+### PLAN.md 전체 구현 완료
+
+수정 파일:
+
+- `PLAN.md`
+- `history.md`
+- `index.html`
+- `src/main.js`
+- `src/config.js`
+- `src/triGrid.js`
+- `src/pieces.js`
+- `src/board.js`
+- `src/rendering.js`
+- `src/input.js`
+- `src/gameState.js`
+- `src/settings.js`
+- `src/audio.js`
+
+구현 상세:
+
+- 회전 입력을 시계 방향과 반시계 방향으로 분리했다.
+- 모든 조각 정의에 `pivot`, `rotationSystem`, `rotationStepDegrees`를 명시했다.
+- rotation table 전수 검증을 `validatePieceDefinitions()`로 추가했다.
+- 회전은 table 기반을 유지하되 `ROTATION_KICKS`로 벽 근처 최소 보정을 적용한다.
+- 회전 실패는 보드 밖, orientation parity 불일치, 고정 타일 충돌 시 안전하게 실패한다.
+- `runTriGridSelfTest()`에 rotation parity, 시계/반시계 회전, wall kick, blocked rotation rejection 검사를 추가했다.
+- Tailwind 기반 설정 바를 추가했다.
+- 설정 항목은 BGM 음량, 효과음 음량, 전체 음소거, 격자 표시, 그림자 표시, hex debug overlay, 낙하 속도다.
+- 설정 상태는 `settings` 객체로 관리하고 `localStorage`의 `triRisSettingsV1`에 저장 및 복원한다.
+- 설정 동기화는 `src/settings.js`로 분리했다.
+- Phaser preload에서 data URI 기반 `wav` 효과음과 BGM을 로드한다.
+- 이동, 회전, soft drop, lock, row clear, game over 효과음을 연결했다.
+- BGM은 Start 이후에만 루프 재생한다.
+- 음소거 상태에서는 BGM을 pause하고 새 효과음을 재생하지 않는다.
+- 보드/HUD/설정 바 레이아웃을 정리하고, 설정 바가 보드와 겹치지 않도록 문서 흐름 안에 배치했다.
+- 모바일 터치 조작 버튼을 추가했다.
+- 현재 조각, 고정 조각, ghost 조각, 빈 grid의 시각 구분을 개선했다.
+- 6개 삼각형 hex pattern 후보를 꼭짓점 공유 기반으로 계산한다.
+- hex pattern clear 후보와 3방향 line clear 후보를 순수 함수로 추가했다.
+- clear rule 비교 결과를 debug snapshot과 HUD에 노출하되, 실제 플레이 규칙은 MVP row clear로 유지했다.
+- `src/main.js`의 책임을 줄이고 `config`, `triGrid`, `pieces`, `board`, `rendering`, `input`, `gameState`, `settings`, `audio` 모듈로 분리했다.
+- `PLAN.md`의 완료된 항목을 제거하고 현재 미완료 작업을 없음으로 정리했다.
+
+검증 기록:
+
+- `Get-ChildItem src -Filter *.js | ForEach-Object { node --check $_.FullName }` 통과.
+- `git diff --check` 통과.
+- 로컬 서버 `http://127.0.0.1:5173/` 응답 `200` 확인.
+- headless Chrome에서 페이지 제목, Phaser Canvas `392 x 657`, 비어 있지 않은 Canvas 픽셀 샘플을 확인했다.
+- `window.__triRisDebug.runTriGridSelfTest()` 통과.
+- self-test 항목: rotation table names, pivot metadata, table rotation system, unique rotation offsets, orientation parity, triangular edge sharing, TriCell neighbors, straight gravity, piece placement, piece movement, clockwise rotation, counterclockwise rotation, wall kick, blocked rotation rejection, piece locking, blocked spawn rejection, row clear, hex pattern candidate, 3-axis line candidate, clear rule comparison.
+- Start 이후 상태가 `playing`으로 바뀌는 것 확인.
+- 좌우 이동, soft drop, 시계 방향 회전, 반시계 방향 회전 입력을 Chrome DevTools Protocol로 전송해 오류 없이 처리되는 것 확인.
+- 설정 바에서 BGM/SFX 음량, 음소거, grid, ghost, hex debug, drop speed 변경 후 `localStorage` 저장과 reload 후 복원을 확인했다.
+- 데스크톱과 모바일 viewport에서 설정 바가 보드와 겹치지 않고 버튼 텍스트 overflow가 없는 것 확인.
+- 콘솔 error 없음 확인. Tailwind CDN의 production warning은 기존 CDN 사용에 따른 warning이다.
+
 ### 실제 삼각 격자 기반 리팩터링
 
 수정 파일:
