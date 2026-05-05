@@ -234,3 +234,67 @@ GSAP 연출:
 - 60도 회전 수학과 pivot 보정은 아직 구현하지 않았다.
 - `src/main.js`가 커졌으므로 다음 큰 기능 전에는 `triGrid`, `board`, `pieces`, `rendering`, `input`, `gameState` 단위 분리를 검토한다.
 - 다음 블록 미리보기, 모바일 조작, 사운드는 아직 없다.
+
+## 2026-05-05 PLAN.md 운영 방식 변경
+
+### 변경 배경
+
+사용자 지시에 따라 `PLAN.md`는 앞으로 구현할 내용만 관리하도록 정리했다. 이미 완료된 구현 상태, 코드 구조 설명, 검증 기록, 완료 체크리스트는 `history.md`로 옮겨 관리한다.
+
+앞으로 작업이 완료되면 `PLAN.md`에서 해당 항목을 제거하고, 완료 내용과 검증 결과를 이 파일에 추가한다.
+
+### PLAN.md에서 이관한 완료 내용
+
+- 기존 `BOARD_WIDTH`, `BOARD_HEIGHT`, `TILE_SIZE` 사각 배열 중심 구조를 제거했다.
+- `TriCell` 보드 구조를 도입했다.
+- 삼각형 하나는 `row`, `col`, `orientation`, `occupied`, `lockedColor`, `pieceId`로 관리한다.
+- MVP orientation은 `right` / `left`를 사용한다.
+- `TRI_SIDE`, `TRI_WIDTH`, `TRI_STEP_Y` 기반의 실제 삼각 타일링을 사용한다.
+- 사각 셀 좌상단 기준 렌더링을 제거하고 꼭짓점 기반 렌더링으로 바꿨다.
+- 조각 정의를 `{ dr, dc, orientation }` 회전 테이블 기반으로 변경했다.
+- 이동, 충돌, 고정, 클리어를 `TriCell` 배열 기준으로 처리한다.
+- 자동 낙하는 `row + 2, col` 직선 중력으로 처리한다.
+- 기존 지그재그 낙하를 유발하던 `downLeft` / `downRight` 교대 중력을 제거했다.
+- MVP 클리어 규칙은 수평 row clear로 유지했다.
+- 디버그 self-test로 격자, 이웃, 중력, 이동, 회전, 고정, 스폰 차단, row clear를 검증한다.
+- `AGENTS.md`를 200줄 이하로 정리했다.
+
+### 완료된 구조 변경 표
+
+| 기존 항목 | 변경 결과 |
+|---|---|
+| `BOARD_WIDTH` | `BOARD_COLS`로 대체했다. |
+| `BOARD_HEIGHT` | `BOARD_ROWS`로 대체했다. |
+| `TILE_SIZE` | `TRI_SIDE`, `TRI_WIDTH`, `TRI_STEP_Y`로 분리했다. |
+| `CANVAS_WIDTH` | `BOARD_PIXEL_WIDTH` 기반으로 계산한다. |
+| `CANVAS_HEIGHT` | `BOARD_PIXEL_HEIGHT` 기반으로 계산한다. |
+| `getCellDirection` | `getCellOrientation(row, col)`로 대체했다. |
+| `drawTriangle` | `drawTriCell()`과 `getTriangleVertices()`로 대체했다. |
+| `renderBoard` | `renderTriGrid()`로 대체했다. |
+| `renderPiece` | `getAbsoluteTriCells()` 기반으로 변경했다. |
+| `PIECE_DEFINITIONS` | `{ dr, dc, orientation }` rotation table로 변경했다. |
+| `spawnPiece` | `BOARD_COLS`와 TriCell placement 기준으로 변경했다. |
+| `canMove` | `tryMovePieceTri()`와 `canPlaceTriCells()`로 대체했다. |
+| `canPlace` | `TriCell` 유효성/점유 검사로 변경했다. |
+| `tryMovePiece` | `MOVE_VECTORS` 기반 삼각 이동으로 변경했다. |
+| `tryRotatePiece` | MVP rotation table 검증으로 변경했다. |
+| `lockPiece` | `lockTriPiece()`가 `occupied`, `lockedColor`, `pieceId`를 저장한다. |
+| `clearFullRows` | TriCell row 기준 MVP row clear로 변경했다. |
+| `stepDown` | `row + 2, col` 직선 중력으로 변경했다. |
+| `handleInput` | 좌우 `dc ± 2`, 하강 `dr + 2` 기준으로 변경했다. |
+
+## 2026-05-05 AGENTS.md 경량화
+
+### 변경 내용
+
+사용자 지시에 따라 `AGENTS.md`에서 꼭 필요한 작업 프로토콜과 금지 사항이 아닌 상세 설명을 제거했다.
+
+이관 또는 참조 처리한 내용은 다음과 같다.
+
+- 상세 좌표계와 중력 판단은 `research.md`를 참조하도록 정리했다.
+- 완료된 구현 상태, 검증 기록, 변경 표는 `history.md`에 보관하도록 정리했다.
+- 앞으로 할 일은 `PLAN.md`만 관리하도록 정리했다.
+- 화면 방향과 디자인 기준은 `DESIGN.md`를 참조하도록 정리했다.
+- 코드 스니펫과 긴 예시는 `AGENTS.md`에서 제거했다.
+
+정리 후 `AGENTS.md`는 프로토콜, 구현 원칙, 검증 체크리스트, 금지 사항 중심의 짧은 문서가 되었다.
